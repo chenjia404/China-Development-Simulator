@@ -21,7 +21,8 @@ import {
   type StrategicPriorityId,
 } from "../simulation";
 import { getGamePlayableEndYear, isPastPlayableHorizon } from "./playable-horizon";
-import { clearAutoSave, loadAutoSave, saveAutoSave } from "./save-storage";
+import { clockDelay } from "./world-clock";
+import { loadAutoSave, saveAutoSave } from "./save-storage";
 import { getSimulationClient } from "./simulation-client";
 import { hasRecordedVictory } from "../simulation/victory/victory";
 
@@ -38,6 +39,7 @@ function shouldCelebrateVictory(
 }
 
 export type SectionId =
+  | "world"
   | "nation"
   | "economy"
   | "fiscal"
@@ -136,7 +138,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
   showGameGoalPrompt: false,
   gameGoalAcknowledged: true,
   pendingVictoryCelebration: false,
-  activeSection: "nation",
+  activeSection: "world",
   darkMode: false,
   speed: 1,
   autoRunning: false,
@@ -187,15 +189,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
     try {
       const previousGame = get().game;
       const result = await getSimulationClient().dispatch(command);
-      const shouldStopAuto =
-        Boolean(result.state.nation.pendingHistoricalEventId) ||
-        Boolean(result.state.nation.famineMortality?.pendingReport) ||
-        result.state.nation.strategicPlanning.pendingReviewYear !== null ||
-        result.state.nation.futureEra.pendingDecisionId !== null ||
-        isPastPlayableHorizon(
-          result.state.nation.date,
-          getGamePlayableEndYear(result.state),
-        );
+      const shouldStopAuto = isPastPlayableHorizon(result.state.nation.date, getGamePlayableEndYear(result.state));
       const newlyCelebrating = shouldCelebrateVictory(
         command,
         previousGame,
@@ -203,6 +197,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       );
       const pendingVictoryCelebration =
         newlyCelebrating || get().pendingVictoryCelebration;
+      await persist(result.state);
       set({
         game: result.state,
         busy: false,
@@ -213,7 +208,6 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
             : get().autoRunning,
         pendingVictoryCelebration,
       });
-      await persist(result.state);
     } catch (error) {
       set({
         busy: false,
@@ -365,7 +359,6 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       pendingVictoryCelebration: false,
       error: null,
     });
-    await clearAutoSave().catch(() => undefined);
   },
 
   async confirmOpeningSetup(choices) {
@@ -379,7 +372,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       pendingVictoryCelebration: false,
       error: null,
     });
-    await clearAutoSave().catch(() => undefined);
+
     await get().dispatch({
       type: "CREATE_GAME",
       seed,
@@ -392,6 +385,9 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
       return;
     }
     set({
+      activeSection: "world",
+      autoRunning: true,
+      speed: 1,
       showGameGoalPrompt: true,
       gameGoalAcknowledged: false,
     });
@@ -399,6 +395,8 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
 
   async importSave(serialized) {
     set({
+      autoRunning: false,
+      activeSection: "world",
       showOpeningSetupPrompt: false,
       showGameGoalPrompt: false,
       gameGoalAcknowledged: true,
@@ -428,20 +426,7 @@ export const useSimulationStore = create<SimulationStore>((set, get) => ({
   },
   setAutoRunning(autoRunning) {
     const game = get().game;
-    const blockedByPopup =
-      Boolean(game?.nation.pendingHistoricalEventId) ||
-      Boolean(game?.nation.famineMortality?.pendingReport) ||
-      game?.nation.strategicPlanning.pendingReviewYear !== null;
-    const blockedByFutureDecision = Boolean(game?.nation.futureEra.pendingDecisionId);
-    const pastHorizon = game
-      ? isPastPlayableHorizon(game.nation.date, getGamePlayableEndYear(game))
-      : false;
-    // 暂停请求始终生效；只有在未越界且无阻塞弹窗时才允许启动自动运行。
-    if (!autoRunning) {
-      set({ autoRunning: false });
-      return;
-    }
-    set({ autoRunning: !blockedByPopup && !blockedByFutureDecision && !pastHorizon });
+    set({ autoRunning: autoRunning && clockDelay(game, get().speed) !== null });
   },
   clearVictoryCelebration() {
     set({ pendingVictoryCelebration: false });

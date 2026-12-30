@@ -1,5 +1,6 @@
 "use client";
 
+import { clockDelay } from "@/src/ui/world-clock";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ECharts } from "echarts/core";
 import type {
@@ -119,6 +120,7 @@ import { FutureDecisionDialog } from "./future-decision-dialog";
 import { buildPolicyPresentationGroups } from "@/src/ui/policies/policy-presentation";
 
 const menuItems: Array<{ id: SectionId; label: string; mark: string }> = [
+  { id: "world", label: "建设沙盘", mark: "景" },
   { id: "nation", label: "国家总览", mark: "国" },
   { id: "economy", label: "经济", mark: "经" },
   { id: "fiscal", label: "财政", mark: "财" },
@@ -1046,7 +1048,7 @@ function DetailSection({
   busy: boolean;
 }) {
   const n = game.nation;
-  const data: Record<Exclude<SectionId, "nation" | "transport" | "technology" | "industry" | "policies" | "achievements" | "diplomacy" | "history" | "international" | "statistics" | "settings">, Array<[string, string, string]>> = {
+  const data: Record<Exclude<SectionId, "world" | "nation" | "transport" | "technology" | "industry" | "policies" | "achievements" | "diplomacy" | "history" | "international" | "statistics" | "settings">, Array<[string, string, string]>> = {
     economy: [["实际 GDP", formatLarge(n.economy.realGDP), "由产业增加值汇总，受内外需求对产能利用的滞后影响"], ["内需规模", formatLarge(n.economy.domesticDemand), `约为名义 GDP 的 ${formatPercent(n.economy.domesticDemandShare)}`], ["居民消费", formatLarge(n.economy.householdConsumption), `消费倾向 ${formatPercent(n.economy.consumptionPropensity)}`], ["社保转移收入", formatLarge(n.economy.socialProtectionIncome), "降低预防性储蓄，但不直接计入 GDP"], ["居民可支配收入", formatLarge(n.economy.householdDisposableIncome), "税后收入、侨汇与社保转移的综合结果"], ["资本存量", formatLarge(n.economy.capitalStock), "含月度折旧"], ["国内储蓄", formatLarge(n.economy.nationalSavings), "投资的重要来源"], ["通胀率", formatPercent(n.economy.inflationRate), `价格指数 ${n.economy.priceLevelIndex.toFixed(2)}`]],
     fiscal: [["财政收入", formatLarge(n.fiscal.revenue), `有效税率 ${formatPercent(n.fiscal.effectiveTaxRate)}`], ["财政支出", formatLarge(n.fiscal.expenditure), "含债务利息；援外为展示归因，不单独叠加"], ["对外援助", formatLarge(n.fiscal.foreignAidExpenditure), "与年度承诺同口径，不增减财政总支出"], ["政府债务", formatLarge(n.fiscal.governmentDebt), `债务率 ${formatPercent(n.fiscal.debtToGDP)}`], ["债务利率", formatPercent(n.fiscal.debtInterestRate), `利息 ${formatLarge(n.fiscal.interestExpense)}`]],
     population: [["儿童人口", formatLarge(n.population.ageGroups.children), "0—14 岁"], ["劳动年龄人口", formatLarge(n.population.ageGroups.workingAge), `参与率 ${formatPercent(n.labor.participationRate)}`], ["老年人口", formatLarge(n.population.ageGroups.elderly), "65 岁及以上"], ["月度自然增长", formatLarge(n.population.monthlyBirths - n.population.monthlyDeaths), `出生率 ${formatPercent(n.population.annualBirthRate)} · 死亡率 ${formatPercent(n.population.annualDeathRate)}`], ["抚养比", formatPercent(n.population.demographicDetail.households.totalDependencyRatio), `少儿 ${formatPercent(n.population.demographicDetail.households.childDependencyRatio)} · 老年 ${formatPercent(n.population.demographicDetail.households.elderlyDependencyRatio)}`]],
@@ -3086,43 +3088,30 @@ export function SimulatorDashboard() {
 
   useEffect(() => { void initialize(); }, [initialize]);
   useEffect(() => { document.documentElement.dataset.theme = darkMode ? "dark" : "light"; }, [darkMode]);
+  // 运行意愿与临时暂停分开。每次只安排一个月份，后台不累积时间。
+  const clockPaused = activeSection !== "world" || busy || sourceNoticeOpen ||
+    openingSetupOpen || gameGoalOpen || victoryModalOpen;
   useEffect(() => {
-    if (
-      !autoRunning ||
-      game?.nation.pendingHistoricalEventId ||
-      game?.nation.famineMortality?.pendingReport ||
-      game?.nation.strategicPlanning.pendingReviewYear !== null ||
-      game?.nation.futureEra.pendingDecisionId
-    ) {
-      return;
-    }
-    if (game && isPastPlayableHorizon(game.nation.date, getGamePlayableEndYear(game))) {
-      useSimulationStore.getState().setAutoRunning(false);
-      return;
-    }
-    const interval = window.setInterval(() => {
-      const state = useSimulationStore.getState();
-      if (state.busy) return;
-      const activeGame = state.game;
-      const date = activeGame?.nation.date;
-      if (activeGame && date && isPastPlayableHorizon(date, getGamePlayableEndYear(activeGame))) {
-        state.setAutoRunning(false);
-        return;
-      }
-      void state.advanceYear();
-    }, speed === 1 ? 1300 : speed === 5 ? 420 : 180);
-    return () => window.clearInterval(interval);
-  }, [
-    autoRunning,
-    game,
-    game?.nation.date.year,
-    game?.nation.date.month,
-    game?.nation.pendingHistoricalEventId,
-    game?.nation.famineMortality?.pendingReport,
-    game?.nation.strategicPlanning.pendingReviewYear,
-    game?.nation.futureEra.pendingDecisionId,
-    speed,
-  ]);
+    const delay = clockDelay(game, speed);
+    if (!autoRunning || clockPaused || delay === null) return;
+    let timer: number | undefined;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      timer = window.setTimeout(() => {
+        const state = useSimulationStore.getState();
+        if (document.hidden || state.busy || !state.autoRunning || state.game !== game ||
+            state.activeSection !== "world") return;
+        void state.dispatch({ type: "ADVANCE_MONTHS", months: 1 });
+      }, delay);
+    };
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      document.removeEventListener("visibilitychange", schedule);
+      window.clearTimeout(timer);
+    };
+  }, [autoRunning, clockPaused, game, speed]);
 
   const sectionTitle = useMemo(() => menuItems.find((item) => item.id === activeSection)?.label ?? "国家总览", [activeSection]);
 
@@ -3229,7 +3218,7 @@ export function SimulatorDashboard() {
                       ? `已超过 ${playableEndYear} 年，自动运行已停止`
                       : awaitingBlockingPopup
                         ? "请先处理弹窗决策"
-                        : "按当前倍速逐年自动推进"
+                        : "返回沙盘后按当前倍速逐月推进"
                 }
                 onClick={() => store.setAutoRunning(!autoRunning)}
               >
@@ -3241,7 +3230,7 @@ export function SimulatorDashboard() {
           {error ? <div className="error-banner">{error}</div> : null}
           <div className="workspace">
             <section className="status-strip"><div><span>当前进度</span><strong>{game.nation.date.year} 年 {game.nation.date.month} 月</strong></div><div><span>本局剧本</span><strong>{activeScenario.name} · {activeDifficulty.name}</strong></div><div><span>年度记录</span><strong>{game.nation.history.annual.length}</strong></div>{hasWon ? <div className="victory-goal-hint"><span>游戏目标</span><strong>已达成{victoryPathName(game.nation.victory.achievedPathId)}（{game.nation.victory.achievedYear} 年）</strong></div> : <div className="victory-goal-hint"><span>领先路线</span><strong>{victoryProgressLabel}</strong></div>}{pastPlayableHorizon ? <div className="pending-decision-status"><span>模拟状态</span><strong>已达 {playableEndYear} 年上限</strong></div> : null}{awaitingHistoricalDecision ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待重大决策</strong></div> : null}{awaitingFamineReport ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待死亡报告确认</strong></div> : null}{awaitingAnnualReview ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待年度复盘</strong></div> : null}{awaitingFutureDecision ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待未来路线决策</strong></div> : null}<button disabled={busy || awaitingBlockingPopup || pastPlayableHorizon} onClick={() => void store.runToCurrentYear()}>一键模拟至 {playableEndYear}</button></section>
-            {activeSection === "nation" ? <Overview game={game} darkMode={darkMode} busy={busy} /> : null}
+            {activeSection === "nation" || activeSection === "world" ? <Overview game={game} darkMode={darkMode} busy={busy} /> : null}
             {activeSection === "policies" ? <PoliciesSection game={game} busy={busy} /> : null}
             {activeSection === "achievements" ? <AchievementsSection game={game} busy={busy} /> : null}
             {activeSection === "technology" ? <TechnologySection game={game} busy={busy} /> : null}
@@ -3252,7 +3241,7 @@ export function SimulatorDashboard() {
             {activeSection === "international" ? <InternationalSection game={game} /> : null}
             {activeSection === "statistics" ? <StatisticsSection game={game} darkMode={darkMode} /> : null}
             {activeSection === "settings" ? <SettingsSection game={game} /> : null}
-            {!(["nation", "technology", "industry", "transport", "policies", "achievements", "diplomacy", "history", "international", "statistics", "settings"] as SectionId[]).includes(activeSection) ? <DetailSection game={game} section={activeSection} busy={busy} /> : null}
+            {!(["world", "nation", "technology", "industry", "transport", "policies", "achievements", "diplomacy", "history", "international", "statistics", "settings"] as SectionId[]).includes(activeSection) ? <DetailSection game={game} section={activeSection} busy={busy} /> : null}
           </div>
         </div>
         <button
