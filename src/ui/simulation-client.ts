@@ -13,7 +13,10 @@ export class SimulationWorkerClient {
   >();
 
   constructor() {
-    this.worker = new Worker(
+    // 本地目录可能跨盘映射，开发服务器从根路径转换 TypeScript，避免直接加载磁盘源文件。
+    this.worker = process.env.NODE_ENV === "development"
+      ? new Worker("/src/worker/simulation.worker.ts", { type: "module", name: "china-development-simulator" })
+      : new Worker(
       new URL("../worker/simulation.worker.ts", import.meta.url),
       { type: "module", name: "china-development-simulator" },
     );

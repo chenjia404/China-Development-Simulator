@@ -1,3 +1,5 @@
+import type { SceneSnapshot } from "./snapshot";
+import { traffic } from "./traffic";
 import * as T from "three";
 import { Workshop, release } from "./models";
 import { nearestSite, sites, type Site } from "./sites";
@@ -21,10 +23,43 @@ export function mountWorld(host: HTMLDivElement, select: (site: Site) => void, f
   renderer.shadowMap.type=T.PCFShadowMap;
   renderer.shadowMap.autoUpdate=false;
   scene.add(sky,sun);
-  const workshop = new Workshop();
-  workshop.landscape();
-  workshop.settlement();
-  scene.add(workshop.finish());
+  let land:T.Group|undefined, town:T.Group|undefined, motion:ReturnType<typeof traffic>|undefined;
+  let running=false, key="", landscapeKey="", elapsed=0;
+  let current:SceneSnapshot|undefined, night=false;
+  const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
+  function drop(group:T.Group|undefined){
+    if(group){scene.remove(group);release(group);}
+  }
+  function build(snapshot:SceneSnapshot,dark:boolean){
+    const id=JSON.stringify(snapshot)+dark+lightMode;
+    if(id===key)return;
+    key=id;
+    current=snapshot;night=dark;
+    const terrainId=snapshot.season+":"+lightMode;
+    if(terrainId!==landscapeKey){
+      landscapeKey=terrainId;
+      drop(land);
+      const ground=new Workshop();
+      ground.landscape(snapshot.season,lightMode);
+      land=ground.finish();
+      scene.add(land);
+    }
+    drop(town);
+    drop(motion?.group);
+    const kit=new Workshop();
+    kit.settlement(snapshot,dark);
+    kit.development(snapshot,dark);
+    town=kit.finish();
+    motion=traffic(snapshot);
+    scene.add(town,motion.group);
+    motion.move(elapsed);
+    sky.color.set(dark?0x859bdf:0xfff9ec);
+    sky.intensity=dark?.92:1.72;
+    sun.color.set(dark?0x9cbfff:0xffe6bf);
+    sun.intensity=dark?.91:2.27;
+    renderer.shadowMap.needsUpdate=true;
+    render();
+  }
   host.insertBefore(canvas,host.firstChild);
   canvas.addEventListener("webglcontextlost",fail);
   const labels = sites.map(site=>({site,el:host.querySelector<HTMLElement>('[data-site="'+site.id+'"]')}));
@@ -63,6 +98,25 @@ export function mountWorld(host: HTMLDivElement, select: (site: Site) => void, f
     Object.assign(camera,{left:-span/2,right:span/2,top:h/2,bottom:-h/2});
     render();
   };
+  let frame=0,last=0;
+  function tick(now:number){
+    frame=0;
+    if(!running || document.hidden || reduced.matches)return;
+    const diff=now-last;
+    if(diff>=(lightMode?31:14)){
+      elapsed+=Math.min(diff,90)/1000;
+      last=now;
+      motion?.move(elapsed);
+      renderer.render(scene,camera);
+    }
+    frame=requestAnimationFrame(tick);
+  }
+  function sync(){
+    cancelAnimationFrame(frame);
+    if(running && !document.hidden && !reduced.matches)frame=requestAnimationFrame(tick);
+  }
+  document.addEventListener("visibilitychange",sync);
+  reduced.addEventListener("change",sync);
   const observer=new ResizeObserver(resize);
   observer.observe(host);
   resize();
@@ -120,13 +174,17 @@ export function mountWorld(host: HTMLDivElement, select: (site: Site) => void, f
   };
   return {
     magnify,
-    quality(low:boolean){lightMode=low;resize();},
+    update(snapshot:SceneSnapshot,dark:boolean,playing:boolean){build(snapshot,dark);running=playing;sync();},
+    quality(low:boolean){lightMode=low;resize();if(current)build(current,night);},
     center(site?:Site){
       focus.set(site?.x??0,0,site?.z??0);
       zoom=site?1.75:1;
       render();
     },
     dispose(){
+      cancelAnimationFrame(frame);
+      document.removeEventListener("visibilitychange",sync);
+      reduced.removeEventListener("change",sync);
       observer.disconnect();
       canvas.removeEventListener("webglcontextlost",fail);
       release(scene);

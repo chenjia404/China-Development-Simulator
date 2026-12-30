@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { sites, type Site } from "@/src/ui/world/sites";
+import type { SceneSnapshot } from "@/src/ui/world/snapshot";
 import type { mountWorld } from "@/src/ui/world/renderer";
 
-export function WorldView({onSelect}:{onSelect:(site:Site)=>void}) {
+export function WorldView({onSelect,snapshot,dark=false,playing=true,focus}:{onSelect:(site:Site)=>void;snapshot:SceneSnapshot;dark?:boolean;playing?:boolean;focus?:Site}) {
   const host=useRef<HTMLDivElement>(null);
   const view=useRef<ReturnType<typeof mountWorld> | null>(null);
   const [fallback,setFallback]=useState(false);
+  const [ready,setReady]=useState(false);
   const [low,setLow]=useState(false);
   const select=useRef(onSelect);
   useEffect(()=>{select.current=onSelect;},[onSelect]);
@@ -19,10 +21,13 @@ export function WorldView({onSelect}:{onSelect:(site:Site)=>void}) {
     void import("@/src/ui/world/renderer").then(({mountWorld})=>{
       if(!active)return;
       view.current=mountWorld(root,site=>select.current(site),fail);
+      setReady(true);
       setLow(root.clientWidth<700);
     }).catch(fail);
     return ()=>{active=false;view.current?.dispose();view.current=null;};
   },[fallback]);
+  useEffect(()=>{if(ready)view.current?.update(snapshot,dark,playing);},[snapshot,dark,playing,ready]);
+  useEffect(()=>{if(ready)view.current?.center(focus);},[focus,ready]);
   return <div className="mini-world" ref={host} aria-label="国家建设沙盘">
     {fallback && <svg className="flat-world" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <defs><pattern id="fields" width="7" height="6" patternUnits="userSpaceOnUse">
@@ -33,7 +38,7 @@ export function WorldView({onSelect}:{onSelect:(site:Site)=>void}) {
       <path d="M0 54H80 M33 0V100 M58 0V100" stroke="#e9cf96" strokeWidth="3"/>
       <path d="M0 67H100" stroke="#705642" strokeWidth="2"/><path d="M0 67H100" stroke="white" strokeDasharray="1 2"/>
       {sites.map(s=><g key={s.id} transform={`translate(${50+s.x*3} ${53+s.z*4})`}>
-        <rect width="6" height="5" x="-3" fill="#f6e2bc"/><path d="M-4 0 L0 -4 L4 0Z" fill="#934a37"/>
+        <rect width="6" height={5+(s.id==="town"?snapshot.towers:0)} x="-3" fill="#f6e2bc"/><path d="M-4 0 L0 -4 L4 0Z" fill="#934a37"/>
       </g>)}
     </svg>}
     {sites.map(site=><button key={site.id} data-site={site.id} className="site-pin"
