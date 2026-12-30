@@ -1,6 +1,9 @@
 "use client";
 
 import { sceneSnapshot } from "@/src/ui/world/snapshot";
+import { Dispatches,SitePanel } from "./site-panel";
+import type { Site } from "@/src/ui/world/sites";
+import { worldAlerts } from "@/src/ui/world/advice";
 import { WorldView } from "./world-view";
 import { clockDelay } from "@/src/ui/world-clock";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -3077,6 +3080,8 @@ export function SimulatorDashboard() {
   const clearVictoryCelebration = useSimulationStore(
     (state) => state.clearVictoryCelebration,
   );
+  const [news,setNews]=useState(false);
+  const [site,selectSite]=useState<Site>();
   const [sourceNoticeOpen, setSourceNoticeOpen] = useState(true);
   const [victoryReviewOpen, setVictoryReviewOpen] = useState(false);
 
@@ -3091,7 +3096,7 @@ export function SimulatorDashboard() {
   useEffect(() => { void initialize(); }, [initialize]);
   useEffect(() => { document.documentElement.dataset.theme = darkMode ? "dark" : "light"; }, [darkMode]);
   // 运行意愿与临时暂停分开。每次只安排一个月份，后台不累积时间。
-  const clockPaused = activeSection !== "world" || busy || sourceNoticeOpen ||
+  const clockPaused = news || !!site || activeSection !== "world" || busy || sourceNoticeOpen ||
     openingSetupOpen || gameGoalOpen || victoryModalOpen;
   useEffect(() => {
     const delay = clockDelay(game, speed);
@@ -3232,7 +3237,13 @@ export function SimulatorDashboard() {
           {error ? <div className="error-banner">{error}</div> : null}
           <div className="workspace">
             <section className="status-strip"><div><span>当前进度</span><strong>{game.nation.date.year} 年 {game.nation.date.month} 月</strong></div><div><span>本局剧本</span><strong>{activeScenario.name} · {activeDifficulty.name}</strong></div><div><span>年度记录</span><strong>{game.nation.history.annual.length}</strong></div>{hasWon ? <div className="victory-goal-hint"><span>游戏目标</span><strong>已达成{victoryPathName(game.nation.victory.achievedPathId)}（{game.nation.victory.achievedYear} 年）</strong></div> : <div className="victory-goal-hint"><span>领先路线</span><strong>{victoryProgressLabel}</strong></div>}{pastPlayableHorizon ? <div className="pending-decision-status"><span>模拟状态</span><strong>已达 {playableEndYear} 年上限</strong></div> : null}{awaitingHistoricalDecision ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待重大决策</strong></div> : null}{awaitingFamineReport ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待死亡报告确认</strong></div> : null}{awaitingAnnualReview ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待年度复盘</strong></div> : null}{awaitingFutureDecision ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待未来路线决策</strong></div> : null}<button disabled={busy || awaitingBlockingPopup || pastPlayableHorizon} onClick={() => void store.runToCurrentYear()}>一键模拟至 {playableEndYear}</button></section>
-            {activeSection === "world" ? <WorldView snapshot={sceneSnapshot(game)} dark={darkMode} playing={autoRunning && !awaitingBlockingPopup && !gameGoalOpen && !victoryModalOpen} onSelect={site=>store.setActiveSection(site.section)} /> : null}
+            {activeSection === "world" ? <div className="world-stage">
+              <WorldView snapshot={sceneSnapshot(game)} dark={darkMode} playing={autoRunning && !news && !site && !awaitingBlockingPopup && !gameGoalOpen && !victoryModalOpen}
+                onSelect={s=>{setNews(false);selectSite(s)}} focus={site} alerts={worldAlerts(game).slice(0,3)} />
+              {!site && !news && <button className="wire" onClick={()=>setNews(true)}>建设消息　{worldAlerts(game)[0]?.title??game.nation.history.historicalEvents.at(-1)?.choiceName??"点选建筑，查看建设方案"}　›</button>}
+              {news && <Dispatches game={game} close={()=>setNews(false)} select={selectSite}/>}
+              {site && <SitePanel key={site.id} site={site} game={game} close={()=>selectSite(undefined)}/>}
+            </div> : null}
             {activeSection === "nation" ? <Overview game={game} darkMode={darkMode} busy={busy} /> : null}
             {activeSection === "policies" ? <PoliciesSection game={game} busy={busy} /> : null}
             {activeSection === "achievements" ? <AchievementsSection game={game} busy={busy} /> : null}

@@ -5,7 +5,7 @@ import { sites, type Site } from "@/src/ui/world/sites";
 import type { SceneSnapshot } from "@/src/ui/world/snapshot";
 import type { mountWorld } from "@/src/ui/world/renderer";
 
-export function WorldView({onSelect,snapshot,dark=false,playing=true,focus}:{onSelect:(site:Site)=>void;snapshot:SceneSnapshot;dark?:boolean;playing?:boolean;focus?:Site}) {
+export function WorldView({onSelect,snapshot,dark=false,playing=true,focus,alerts=[]}:{onSelect:(site:Site)=>void;snapshot:SceneSnapshot;dark?:boolean;playing?:boolean;focus?:Site;alerts?:{site:string;title:string}[]}) {
   const host=useRef<HTMLDivElement>(null);
   const view=useRef<ReturnType<typeof mountWorld> | null>(null);
   const [fallback,setFallback]=useState(false);
@@ -41,9 +41,9 @@ export function WorldView({onSelect,snapshot,dark=false,playing=true,focus}:{onS
         <rect width="6" height={5+(s.id==="town"?snapshot.towers:0)} x="-3" fill="#f6e2bc"/><path d="M-4 0 L0 -4 L4 0Z" fill="#934a37"/>
       </g>)}
     </svg>}
-    {sites.map(site=><button key={site.id} data-site={site.id} className="site-pin"
+    {sites.map(site=><button key={site.id} data-site={site.id} className="site-pin" title={alerts.find(a=>a.site===site.id)?.title}
       style={{left:50+site.x*3+"%",top:51+site.z*4+"%"}}
-      onClick={()=>onSelect(site)}>{site.label}</button>)}
+      onClick={()=>onSelect(site)}>{site.label}{alerts.some(a=>a.site===site.id)&&<i aria-hidden="true">!</i>}</button>)}
     {fallback?<span className="flat-note">二维简图 · 点击地标管理</span>:<div className="map-tools">
       <button aria-label="放大" onClick={()=>view.current?.magnify(1.25)}>＋</button>
       <button aria-label="缩小" onClick={()=>view.current?.magnify(.8)}>−</button>

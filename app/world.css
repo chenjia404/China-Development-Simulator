@@ -10,3 +10,24 @@
 .map-tools button:nth-child(-n+2){font-size:19px;padding:5px}
 .flat-note {font-size:12px;padding:6px;bottom:7%}
 @media(max-width:700px){.site-pin{font-size:12px;padding:5px 8px}.map-tools{right:8px}.map-tools button{padding:7px}}
+.world-stage{position:relative}
+.site-pin i{position:absolute;right:-5px;top:-8px;background:#b34328;border:1px solid #ffe1a9;font-style:normal;color:white;width:18px;height:18px;line-height:16px;border-radius:50%}
+.field-panel{position:absolute;z-index:5;right:14px;top:14px;bottom:14px;width:min(370px,95%);overflow:auto;overscroll-behavior:contain;border-radius:18px;background:var(--surface);color:var(--text);padding:20px;box-shadow:0 10px 38px #16262250;line-height:1.65}
+.field-panel header,.field-panel summary{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.field-panel h2{font:700 26px/1.5 "Songti SC",serif}
+.field-panel h3{font-weight:700;margin:14px 0 6px}
+.field-panel p,.field-panel small{color:var(--muted);margin:8px 0}
+.field-panel .caution{color:var(--red)}
+.field-panel button{background:var(--surface-soft);border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:13px;cursor:pointer;margin:3px}
+.field-panel button[aria-pressed=true],.field-panel .issue{background:#205347;color:#fff7de}
+.field-panel .issue,.field-panel .open-report{width:100%;margin:10px 0 0}
+.field-panel button:hover{border-color:#bb8943}
+.field-panel header button{font-size:22px;padding:0 12px}
+.field-panel input{width:100%;accent-color:#205347}
+.order{border-top:1px solid var(--line);padding:4px 0}
+.order summary{cursor:pointer;font-weight:600;min-height:42px}
+.order summary::after{content:"＋";font-size:16px}
+.order[open] summary::after{content:"−"}
+.order summary small{margin-left:auto;font-weight:400}
+@media(max-width:700px){.field-panel{top:auto;left:0;bottom:0;max-height:53dvh;width:100%;border-radius:20px 20px 0 0;padding:14px 17px calc(18px + env(safe-area-inset-bottom))}}
+.wire{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis;color:#fff6db;background:#183b35ec;border:1px solid #fde4a370;border-radius:30px;padding:9px 18px;font-size:13px;cursor:pointer}
