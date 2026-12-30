@@ -31,3 +31,98 @@
 .order summary small{margin-left:auto;font-weight:400}
 @media(max-width:700px){.field-panel{top:auto;left:0;bottom:0;max-height:53dvh;width:100%;border-radius:20px 20px 0 0;padding:14px 17px calc(18px + env(safe-area-inset-bottom))}}
 .wire{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis;color:#fff6db;background:#183b35ec;border:1px solid #fde4a370;border-radius:30px;padding:9px 18px;font-size:13px;cursor:pointer}
+
+/* 年代封面与沙盘使用相同的模型。 */
+.prologue {position:fixed;inset:0;z-index:160;isolation:isolate;overflow:auto;background:#213b34;color:#fff6de;display:flex;align-items:center;padding:clamp(26px,6vw,120px)}
+.cover-art,.prologue::after{position:fixed;inset:0;z-index:-2;pointer-events:none}
+.cover-art .mini-world{height:100%;width:110%;margin-left:6%;background:#7b9b70}
+.cover-art button,.cover-art .map-tools,.cover-art .flat-note{display:none}
+.prologue::after{content:"";z-index:-1;background:linear-gradient(90deg,#0f2825fc 1%,#132e29ed 21%,#102925bc 36%,#16333022 68%),linear-gradient(0deg,#10292555,transparent 35%)}
+.campaign{margin:auto 0;max-width:408px;width:100%;text-shadow:0 1px 5px #17242047}
+.imprint,.almanac{display:flex;gap:12px;align-items:center;letter-spacing:.14em}
+.imprint b,.almanac b{font:700 23px/40px "SimSun",serif;border-radius:5px;text-align:center;width:40px;background:#a23c27;box-shadow:inset 0 0 0 2px #e19b60,inset 0 0 0 4px #a23c27,inset 0 0 0 5px #ebc48e;color:#ffefc3}
+.campaign h1{font:700 clamp(48px,5vw,82px)/1.3 "STSong","SimSun",serif;margin:32px 0 4px;letter-spacing:.12em}
+.campaign p{font-size:16px;line-height:1.9;color:#f6edda}
+.campaign nav{display:flex;margin:36px 0 23px;border-bottom:1px solid #f9e9c850}
+.campaign button,.campaign a,.world-top button,.dock button,.return-world{cursor:pointer;border:0;background:none;color:inherit}
+.campaign nav button{padding:12px 0;flex:1;color:#ddd8c8;font:600 20px Georgia,serif;border-bottom:3px solid transparent}
+.campaign nav button[aria-pressed=true]{color:#ffda97;border-color:#efb162;background:linear-gradient(transparent,#efb16224)}
+.campaign article{min-height:148px}
+.campaign small,.preview-label{color:#f3d9a8;letter-spacing:.06em;font-size:13px}
+.campaign h2{font:700 28px/1.8 "STSong","SimSun",serif;letter-spacing:.12em}
+.campaign .embark{display:block;width:100%;margin:18px 0 20px;padding:15px;background:#f2c786;color:#332914;font-weight:700;letter-spacing:.15em;font-size:18px;border-radius:9px;box-shadow:0 3px 15px #0a201c33}
+.campaign .embark:hover{background:#ffd99e}
+.campaign footer{display:flex;gap:18px;align-items:center;color:#fff1d7}
+.campaign footer button{margin-right:auto}
+.campaign a{font-size:12px;text-decoration:underline;text-underline-offset:4px}
+.preview-label{position:fixed;right:22px;bottom:18px;text-shadow:0 1px 3px #222}
+.playing-world,.playing-world .main-column,.playing-world .workspace,.playing-world .mini-world,.playing-world .world-stage{width:100%;margin:0;padding:0;max-width:none;display:block;min-height:0;height:100dvh;overflow:hidden}
+.world-top,.dock,.first-tip,.playing-world .error-banner,.achievement-share{position:absolute;z-index:3}
+.world-top{inset:max(16px,env(safe-area-inset-top)) 18px auto;display:flex;gap:16px;align-items:start;justify-content:space-between;pointer-events:none}
+.world-top>*,.dock,.first-tip{pointer-events:auto;color:#fff1d1;border:1px solid #fff0ba66;box-shadow:0 4px 20px #15231530;background:#15382ff0;backdrop-filter:blur(12px);border-radius:14px}
+.almanac{padding:9px 16px 9px 10px;letter-spacing:.03em}
+.almanac strong{font-size:18px;display:block}
+.almanac small{color:#e3c590;display:block}
+.vitals,.pace,.dock{display:flex;align-items:center;justify-content:center}
+.vitals button{padding:6px 22px;font-size:12px;color:#eed8b4;border-right:1px solid #ffe8bf30}
+.vitals strong{font-size:16px;display:block;color:#fff7df;font-variant-numeric:tabular-nums}
+.pace,.dock{padding:5px}
+.pace button,.dock button{padding:10px 14px;border-radius:9px;font-weight:600}
+.pace button[aria-pressed=true],.dock button:hover,.pace button:hover{background:#f3cd8e;color:#173f33}
+.dock,.first-tip{left:50%;transform:translateX(-50%)}
+.dock{bottom:max(16px,env(safe-area-inset-bottom));white-space:nowrap}
+.dock button{padding:11px 22px;letter-spacing:.09em;font-size:15px}
+.first-tip{bottom:138px;padding:12px 18px;line-height:1.8;text-align:left;cursor:pointer;background:#fff4dbf7;color:#233e34}
+.playing-world .wire{bottom:86px}
+.playing-world .error-banner{top:25%;left:10%;right:10%;z-index:6}
+.topbar .return-world,.achievement-share{background:#19473d;color:#fff2d7;padding:9px 14px;white-space:nowrap;border-radius:10px;cursor:pointer;border:0}
+.achievement-share{position:fixed;bottom:75px;right:18px}
+.annual-review-overlay,.historical-decision-overlay{backdrop-filter:blur(2px);background:#14291f65}
+.annual-review-modal,.historical-decision-modal{background:var(--surface);color:var(--text);--panel:var(--surface);--text-secondary:var(--muted)}
+.annual-review-modal{width:min(760px,100%)}
+.annual-review-modal summary,.historical-choice-modifiers summary{cursor:pointer;color:var(--blue);font-weight:600;padding:10px 0}
+.annual-review-modal .annual-review-header h2,.historical-decision-header h2{font-family:"STSong","SimSun",serif}
+.year-digest{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.year-digest div{border-radius:10px;background:var(--surface-soft);padding:14px;color:var(--muted)}
+.year-digest strong{display:block;font-size:18px;color:var(--text)}
+.year-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.year-actions button{background:#184a40;color:#fff2ce;padding:10px 16px;cursor:pointer;border:0;border-radius:9px}
+.share-dialog-overlay{z-index:160}
+@media(max-width:960px){
+ .world-top{flex-wrap:wrap;gap:7px;inset:max(8px,env(safe-area-inset-top)) 9px auto}
+ .vitals{order:3;width:100%}
+ .vitals button{flex:1;padding:5px 2px;font-size:11px}
+ .vitals strong{font-size:13px}
+ .almanac{padding:6px 10px;gap:5px}
+ .almanac strong{font-size:15px}
+ .almanac b,.almanac small{display:none}
+ .pace{padding:2px}
+ .pace button{padding:7px 9px;font-size:12px}
+ .dock button{padding:10px 12px;font-size:14px}
+ .first-tip{width:89%;font-size:13px}
+ .playing-world .wire{font-size:12px;bottom:80px}
+ .year-digest div{padding:9px;font-size:12px}
+ .year-digest strong{font-size:14px}
+}
+@media(max-width:700px){
+ .prologue{padding:20px 24px max(22px,env(safe-area-inset-bottom));align-items:end}
+ .cover-art .mini-world{margin:0;width:100%;height:57dvh}
+ .prologue::after{background:linear-gradient(0deg,#102824 5%,#15352ff7 44%,#122e29bf 61%,transparent 87%)}
+ .campaign{margin:auto auto 0;padding-top:18dvh}
+ .campaign h1{margin-top:12px;font-size:43px}
+ .campaign p{font-size:14px}
+ .campaign nav{margin:16px 0 12px}
+ .campaign h2{font-size:23px}
+ .campaign article{min-height:118px}
+ .campaign .embark{margin:12px 0 14px;padding:12px}
+ .preview-label{top:10px;right:10px;bottom:auto;color:white;font-size:11px}
+ .dock{width:94%}
+ .dock button{padding:10px 0;flex:1;letter-spacing:0}
+ .topbar .return-world{padding:7px 9px;font-size:12px}
+}
+
+.annual-review-header h2,.historical-decision-header h2{font-size:25px;font-weight:700;line-height:1.6}
+.historical-decision-modal,.annual-review-modal{--blue:#266252;--blue-soft:#e2f1eb;--gold:#a66320}
+:root:not([data-theme=dark]) :is(.historical-decision-modal,.annual-review-modal){background:#fffcf4;--surface-soft:#f5f3e9;--line:#ded9ca}
+:root[data-theme=dark] :is(.historical-decision-modal,.annual-review-modal){--blue:#81d2ba;--blue-soft:#1b463b}
+@media(max-width:700px){.first-tip{width:calc(100% - 76px);left:12px;transform:none;bottom:127px;padding:9px 12px}}

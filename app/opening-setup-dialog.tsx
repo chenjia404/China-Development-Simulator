@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { WorldView } from "./world-view";
+import { SOURCE_REPO_URL,SOURCE_REPO_ZIP_URL } from "./source-notice-dialog";
+import { useSimulationStore } from "@/src/ui/simulation-store";
 import type { OpeningChoices } from "@/src/simulation";
 import {
   diplomaticStrategyDefinitions,
@@ -55,6 +58,8 @@ function OpeningSetupDialogContent({
   busy: boolean;
   onConfirm: (choices: OpeningChoices) => void | Promise<void>;
 }) {
+  const [custom,setCustom]=useState(false);
+  const error=useSimulationStore(s=>s.error);
   const [stepIndex, setStepIndex] = useState(0);
   const [choices, setChoices] = useState<OpeningChoices>(DEFAULT_CHOICES);
   const mechanisms = useMemo(() => listEconomicMechanismPresets(), []);
@@ -86,6 +91,34 @@ function OpeningSetupDialogContent({
     (item) => item.id === choices.developmentBlueprintId,
   );
 
+  if(!custom){
+    const era=gameScenarioDefinitions.indexOf(selectedScenario);
+    return <main className="prologue">
+      <div className="cover-art" inert>
+        <WorldView onSelect={()=>undefined} snapshot={{
+          season:3,industry:1+era,urban:era+1,towers:era,education:era+1,lights:era,science:era,
+          modern:era>2,machines:era+1,canals:era,harvest:era+1,rail:era,roads:era,
+          expressway:era>2,electricTrain:era>1,fastTrain:false,shipping:era+1,freight:1,power:3,future:false
+        }}/>
+      </div>
+      <section className="campaign" aria-label="选择剧本">
+        <div className="imprint"><b>华</b> 中国国家发展模拟器</div>
+        <h1>山河新篇</h1>
+        <p>从田垄到城市，见证你的每一次选择。</p>
+        <nav aria-label="起始年代">{gameScenarioDefinitions.map(item=>
+          <button key={item.id} disabled={busy} aria-pressed={choices.scenarioId===item.id}
+          onClick={()=>setChoices({...choices,scenarioId:item.id})}>{item.startYear}</button>)}</nav>
+        <article><small>{selectedScenario.startYear} — {selectedScenario.endYear}　{selectedScenario.short?"短剧本":"完整战役"}</small>
+          <h2>{selectedScenario.name}</h2><p>{selectedScenario.summary}</p></article>
+        <small>{selectedDifficulty.name}难度 · {selectedBlueprint?.name} · {selectedMechanism.name}</small>
+        {error&&<p role="alert">{error}</p>}
+        <button aria-label="开始建设" className="embark" disabled={busy} onClick={()=>void onConfirm(choices)}>{busy?"正在准备…":"开始建设"}　→</button>
+        <footer><button disabled={busy} onClick={()=>setCustom(true)}>自定义开局</button>
+          <a href={SOURCE_REPO_URL} target="_blank" rel="noreferrer">开源说明</a><a href={SOURCE_REPO_ZIP_URL}>下载源码</a></footer>
+      </section>
+      <span className="preview-label">年代预览 · 示意场景</span>
+    </main>;
+  }
   return (
     <div className="game-goal-overlay opening-setup-overlay" role="presentation">
       <section
@@ -299,10 +332,10 @@ function OpeningSetupDialogContent({
           <button
             type="button"
             className="opening-setup-secondary"
-            onClick={() => setStepIndex((index) => Math.max(0, index - 1))}
-            disabled={busy || stepIndex === 0}
+            onClick={() => stepIndex===0?setCustom(false):setStepIndex(stepIndex-1)}
+            disabled={busy}
           >
-            上一步
+            {stepIndex===0?"返回封面":"上一步"}
           </button>
           {!isLast ? (
             <button

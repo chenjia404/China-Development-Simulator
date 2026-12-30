@@ -2,7 +2,7 @@
 
 import { sceneSnapshot } from "@/src/ui/world/snapshot";
 import { Dispatches,SitePanel } from "./site-panel";
-import type { Site } from "@/src/ui/world/sites";
+import {sites,type Site} from "@/src/ui/world/sites";
 import { worldAlerts } from "@/src/ui/world/advice";
 import { WorldView } from "./world-view";
 import { clockDelay } from "@/src/ui/world-clock";
@@ -37,8 +37,8 @@ import {
   victoryPathName,
 } from "@/src/simulation/victory/victory";
 import { ShareDialog } from "./share-dialog";
-import { SourceNoticeDialog } from "./source-notice-dialog";
-import { GameGoalDialog } from "./game-goal-dialog";
+import { SOURCE_REPO_URL,SOURCE_REPO_ZIP_URL } from "./source-notice-dialog";
+
 import { OpeningSetupDialog } from "./opening-setup-dialog";
 import { VictoryDialog } from "./victory-dialog";
 import {
@@ -2535,18 +2535,16 @@ function HistoricalDecisionModal({ game, busy }: { game: GameState; busy: boolea
                               <span key={effect}>{effect}</span>
                             ))}
                           </div>
-                          <div className="historical-choice-modifiers">
-                            <strong>模型传导</strong>
+                          <details className="historical-choice-modifiers"><summary>模型传导</summary>
                             <div>
                               {option.modifiers.length === 0
-                                ? <span>无额外 Modifier</span>
+                                ? <span>无额外修正</span>
                                 : option.modifiers.map((modifier, index) => (
                                   <span key={`${modifier.target}:${index}`}>
                                     {formatHistoricalModifier(modifier)}
                                   </span>
                                 ))}
-                            </div>
-                          </div>
+                            </div></details>
                           <button
                             type="button"
                             disabled={busy}
@@ -2572,16 +2570,14 @@ function HistoricalDecisionModal({ game, busy }: { game: GameState; busy: boolea
                   <span className="eyebrow">组合预览</span>
                   <strong>{preview.name}</strong>
                   <p>{preview.description}</p>
-                  <div className="historical-choice-modifiers">
-                    <strong>合并后传导（持续 {formatEventDuration(preview.durationMonths)}）</strong>
+                  <details className="historical-choice-modifiers"><summary>合并后传导（持续 {formatEventDuration(preview.durationMonths)}）</summary>
                     <div>
                       {preview.modifiers.map((modifier, index) => (
                         <span key={`${modifier.target}:${index}`}>
                           {formatHistoricalModifier(modifier)}
                         </span>
                       ))}
-                    </div>
-                  </div>
+                    </div></details>
                 </div>
                 <button
                   type="button"
@@ -2609,14 +2605,12 @@ function HistoricalDecisionModal({ game, busy }: { game: GameState; busy: boolea
                 <div className="historical-choice-effects">
                   {choice.effects.map((effect) => <span key={effect}>{effect}</span>)}
                 </div>
-                <div className="historical-choice-modifiers">
-                  <strong>模型传导</strong>
+                <details className="historical-choice-modifiers"><summary>模型传导</summary>
                   <div>{choice.modifiers.map((modifier, index) => (
                     <span key={`${modifier.target}:${index}`}>
                       {formatHistoricalModifier(modifier)}
                     </span>
-                  ))}</div>
-                </div>
+                  ))}</div></details>
                 <button
                   disabled={busy}
                   onClick={() => void resolveHistoricalEvent(event.id, choice.id)}
@@ -2999,6 +2993,7 @@ function SettingsSection({ game }: { game: GameState }) {
         <span className="eyebrow">本地数据</span>
         <h2>存档与新游戏</h2>
         <p>游戏数据只保存在当前浏览器的 IndexedDB，可随时导出。</p>
+        <a href={SOURCE_REPO_URL} target="_blank" rel="noreferrer">开源说明</a>　<a href={SOURCE_REPO_ZIP_URL}>下载源码</a>
       </div>
       <div className="settings-grid">
         <article>
@@ -3082,22 +3077,23 @@ export function SimulatorDashboard() {
   );
   const [news,setNews]=useState(false);
   const [site,selectSite]=useState<Site>();
-  const [sourceNoticeOpen, setSourceNoticeOpen] = useState(true);
+  const [more,setMore]=useState(false);
+  const [sharing,setSharing]=useState(false);
   const [victoryReviewOpen, setVictoryReviewOpen] = useState(false);
 
-  const openingSetupOpen = showOpeningSetupPrompt && !sourceNoticeOpen;
+  const openingSetupOpen = showOpeningSetupPrompt;
   const gameGoalOpen =
     showGameGoalPrompt &&
     !gameGoalAcknowledged &&
-    !sourceNoticeOpen &&
+
     !showOpeningSetupPrompt;
   const victoryModalOpen = pendingVictoryCelebration || victoryReviewOpen;
 
   useEffect(() => { void initialize(); }, [initialize]);
   useEffect(() => { document.documentElement.dataset.theme = darkMode ? "dark" : "light"; }, [darkMode]);
   // 运行意愿与临时暂停分开。每次只安排一个月份，后台不累积时间。
-  const clockPaused = news || !!site || activeSection !== "world" || busy || sourceNoticeOpen ||
-    openingSetupOpen || gameGoalOpen || victoryModalOpen;
+  const clockPaused = news || !!site || activeSection !== "world" || busy || more || sharing ||
+    openingSetupOpen || victoryModalOpen;
   useEffect(() => {
     const delay = clockDelay(game, speed);
     if (!autoRunning || clockPaused || delay === null) return;
@@ -3135,16 +3131,11 @@ export function SimulatorDashboard() {
                 : "正在启动独立模拟核心…")}
           </p>
         </main>
-        <SourceNoticeDialog
-          open={sourceNoticeOpen}
-          onConfirm={() => setSourceNoticeOpen(false)}
-        />
         <OpeningSetupDialog
           open={openingSetupOpen}
           busy={busy}
           onConfirm={confirmOpeningSetup}
         />
-        <GameGoalDialog game={game} open={gameGoalOpen} onConfirm={acknowledgeGameGoal} />
       </>
     );
   }
@@ -3161,7 +3152,7 @@ export function SimulatorDashboard() {
     ? `${leadingVictoryPath.definition.name} · 保持 ${leadingVictoryPath.progress.consecutiveQualifiedYears}/${game.nation.victory.requiredConsecutiveYears} 年`
     : `${leadingVictoryPath.definition.name} · ${leadingVictoryPath.metrics.filter((metric) => metric.met).length}/${leadingVictoryPath.metrics.length} 项达标`;
 
-  const displayYear = game.nation.history.annual.at(-1)?.year ?? game.nation.date.year;
+  const displayYear = game.nation.date.year;
   const playableEndYear = getGamePlayableEndYear(game);
   const activeScenario = getGameScenario(game.nation.scenario.scenarioId);
   const activeDifficulty = getGameDifficulty(game.nation.scenario.difficultyId);
@@ -3182,24 +3173,40 @@ export function SimulatorDashboard() {
           : busy
             ? "结算中…"
             : "推进一年";
+  const world=activeSection==="world";
+  const decision=game.nation.pendingHistoricalEventId?getHistoricalEvent(game.nation.pendingHistoricalEventId):undefined;
+  const location=decision?sites.find(s=>s.id===(
+    /农业|农村|粮食|土地/.test(decision.name)?"farm":
+    /教育|学校/.test(decision.name)?"school":
+    /铁路|公路|交通/.test(decision.name)?"station":
+    /工业|工业化|贷款|企业/.test(decision.name)?"factory":
+    /外交|外资|贸易|对外/.test(decision.name+decision.category)?"port":"town"
+  )):undefined;
+  const navigate=(target:SectionId)=>{
+    selectSite(undefined);setNews(false);setMore(false);acknowledgeGameGoal();
+    store.setActiveSection(target);
+    window.scrollTo(0,0);
+  };
   const handleRestart = async () => {
     const confirmed = window.confirm(
       "确定重新开始吗？当前进度将被清除，并使用相同随机种子回到 1949 年。",
     );
     if (!confirmed) return;
+    navigate("world");
     await store.newGame(game.seed);
   };
 
   return (
     <>
-      <main className="app-shell">
-        <aside className="sidebar">
+      <main className={world?"app-shell playing-world":"app-shell"}>
+        {!world && <aside className="sidebar">
           <div className="brand"><span className="brand-mark">华</span><div><strong>国家发展模拟器</strong><small>CHINA 1949</small></div></div>
-          <nav aria-label="主要导航">{menuItems.map((item) => <button key={item.id} className={activeSection === item.id ? "nav-item active" : "nav-item"} onClick={() => store.setActiveSection(item.id)}><span>{item.mark}</span>{item.label}</button>)}</nav>
+          <nav aria-label="主要导航">{menuItems.map((item) => <button key={item.id} className={activeSection === item.id ? "nav-item active" : "nav-item"} onClick={() => navigate(item.id)}><span>{item.mark}</span>{item.label}</button>)}</nav>
           <div className="sidebar-foot"><i /><span>模拟核心在线</span><small>v{game.simulationVersion}</small></div>
-        </aside>
-        <div className="main-column">
-          <header className="topbar">
+        </aside>}
+        <div className="main-column" inert={awaitingBlockingPopup || victoryModalOpen || openingSetupOpen || sharing}>
+          {!world && <header className="topbar">
+            <button aria-label="返回沙盘" className="return-world" onClick={()=>navigate("world")}>← 返回沙盘</button>
             <div className="page-title"><span>{sectionTitle}</span><h1>{displayYear} 年 · 中华人民共和国</h1></div>
             <div className="top-actions">
               {hasWon ? (
@@ -3229,18 +3236,53 @@ export function SimulatorDashboard() {
                 }
                 onClick={() => store.setAutoRunning(!autoRunning)}
               >
-                {autoRunning ? "暂停" : "自动运行"}
+                {autoRunning ? "取消自动运行" : "回沙盘后运行"}
               </button>
               <button className="primary-button" disabled={busy || awaitingBlockingPopup} onClick={() => void store.advanceYear()}>{advanceYearLabel}</button>
             </div>
-          </header>
+          </header>}
           {error ? <div className="error-banner">{error}</div> : null}
           <div className="workspace">
-            <section className="status-strip"><div><span>当前进度</span><strong>{game.nation.date.year} 年 {game.nation.date.month} 月</strong></div><div><span>本局剧本</span><strong>{activeScenario.name} · {activeDifficulty.name}</strong></div><div><span>年度记录</span><strong>{game.nation.history.annual.length}</strong></div>{hasWon ? <div className="victory-goal-hint"><span>游戏目标</span><strong>已达成{victoryPathName(game.nation.victory.achievedPathId)}（{game.nation.victory.achievedYear} 年）</strong></div> : <div className="victory-goal-hint"><span>领先路线</span><strong>{victoryProgressLabel}</strong></div>}{pastPlayableHorizon ? <div className="pending-decision-status"><span>模拟状态</span><strong>已达 {playableEndYear} 年上限</strong></div> : null}{awaitingHistoricalDecision ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待重大决策</strong></div> : null}{awaitingFamineReport ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待死亡报告确认</strong></div> : null}{awaitingAnnualReview ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待年度复盘</strong></div> : null}{awaitingFutureDecision ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待未来路线决策</strong></div> : null}<button disabled={busy || awaitingBlockingPopup || pastPlayableHorizon} onClick={() => void store.runToCurrentYear()}>一键模拟至 {playableEndYear}</button></section>
+            {!world && <section className="status-strip"><div><span>当前进度</span><strong>{game.nation.date.year} 年 {game.nation.date.month} 月</strong></div><div><span>本局剧本</span><strong>{activeScenario.name} · {activeDifficulty.name}</strong></div><div><span>年度记录</span><strong>{game.nation.history.annual.length}</strong></div>{hasWon ? <div className="victory-goal-hint"><span>游戏目标</span><strong>已达成{victoryPathName(game.nation.victory.achievedPathId)}（{game.nation.victory.achievedYear} 年）</strong></div> : <div className="victory-goal-hint"><span>领先路线</span><strong>{victoryProgressLabel}</strong></div>}{pastPlayableHorizon ? <div className="pending-decision-status"><span>模拟状态</span><strong>已达 {playableEndYear} 年上限</strong></div> : null}{awaitingHistoricalDecision ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待重大决策</strong></div> : null}{awaitingFamineReport ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待死亡报告确认</strong></div> : null}{awaitingAnnualReview ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待年度复盘</strong></div> : null}{awaitingFutureDecision ? <div className="pending-decision-status"><span>模拟状态</span><strong>等待未来路线决策</strong></div> : null}<button disabled={busy || awaitingBlockingPopup || pastPlayableHorizon} onClick={() => void store.runToCurrentYear()}>一键模拟至 {playableEndYear}</button></section>}
             {activeSection === "world" ? <div className="world-stage">
-              <WorldView snapshot={sceneSnapshot(game)} dark={darkMode} playing={autoRunning && !news && !site && !awaitingBlockingPopup && !gameGoalOpen && !victoryModalOpen}
-                onSelect={s=>{setNews(false);selectSite(s)}} focus={site} alerts={worldAlerts(game).slice(0,3)} />
-              {!site && !news && <button className="wire" onClick={()=>setNews(true)}>建设消息　{worldAlerts(game)[0]?.title??game.nation.history.historicalEvents.at(-1)?.choiceName??"点选建筑，查看建设方案"}　›</button>}
+              <WorldView snapshot={sceneSnapshot(game)} dark={darkMode} playing={autoRunning && !news && !more && !sharing && !site && !awaitingBlockingPopup && !openingSetupOpen && !victoryModalOpen}
+                onSelect={s=>{setNews(false);setMore(false);selectSite(s);acknowledgeGameGoal();}} focus={location??site} alerts={worldAlerts(game).slice(0,3)} />
+              {!site && !news && !more && <>
+                <div className="world-top">
+                  <div className="almanac"><b>华</b><div><strong>{game.nation.date.year} 年 {game.nation.date.month} 月</strong><small>{game.nation.date.year>=2027?"不确定未来时代":activeScenario.name} · {activeDifficulty.name}</small></div></div>
+                  <div className="vitals">
+                    <button onClick={()=>navigate("population")}>人口<strong>{formatLarge(game.nation.population.total)}</strong></button>
+                    <button onClick={()=>navigate("fiscal")}>财政余额<strong>{formatLarge(game.nation.fiscal.balance)}</strong></button>
+                    <button onClick={()=>navigate("agriculture")}>粮食供应<strong>{formatPercent(game.nation.resources.foodSupplyRatio)}</strong></button>
+                    <button onClick={()=>navigate("nation")}>稳定<strong>{game.nation.society.stabilityIndex.toFixed(1)}</strong></button>
+                  </div>
+                  <div className="pace">
+                    <button disabled={pastPlayableHorizon||awaitingBlockingPopup} aria-label={autoRunning?"暂停":"继续运行"} onClick={()=>store.setAutoRunning(!autoRunning)}>{autoRunning?"Ⅱ":"▶"}</button>
+                    {([1,5,10] as const).map(v=><button key={v} aria-pressed={speed===v} onClick={()=>store.setSpeed(v)}>{v}×</button>)}
+                    <button aria-label="切换深色模式" onClick={()=>store.setDarkMode(!darkMode)}>{darkMode?"日":"夜"}</button>
+                  </div>
+                </div>
+                {gameGoalOpen && <button className="first-tip" onClick={acknowledgeGameGoal}>拖动探索，缩放看细节，点建筑决定发展方向。<br/>经济、共富或科技任一路线连续达标五年即可获胜。　知道了 ×</button>}
+                <nav className="dock" aria-label="经营国家">
+                  <button onClick={()=>navigate("achievements")}>规划</button>
+                  <button onClick={()=>navigate("policies")}>国策</button>
+                  <button onClick={()=>navigate("technology")}>科技</button>
+                  <button onClick={()=>navigate("diplomacy")}>外交</button>
+                  <button onClick={()=>navigate("nation")}>报告</button>
+                  <button onClick={()=>{setMore(true);acknowledgeGameGoal();}}>更多</button>
+                </nav>
+                <button className="wire" onClick={()=>{setNews(true);acknowledgeGameGoal();}}>建设消息　{worldAlerts(game)[0]?.title??game.nation.history.historicalEvents.at(-1)?.choiceName??"点选建筑，查看建设方案"}　›</button></>}
+              {more && <aside className="field-panel">
+                <header><h2>国家管理</h2><button aria-label="关闭管理" onClick={()=>setMore(false)}>×</button></header>
+                <p>{victoryProgressLabel}</p>
+                {menuItems.filter(m=>m.id!=="world").map(m=><button key={m.id} onClick={()=>navigate(m.id)}>{m.label}</button>)}
+                <h3>时间与本局</h3>
+                <button disabled={busy||awaitingBlockingPopup} onClick={()=>{setMore(false);void store.advanceYear()}}>推进一年</button>
+                <button disabled={busy||awaitingBlockingPopup||pastPlayableHorizon} onClick={()=>{setMore(false);void store.runToCurrentYear()}}>模拟至 {playableEndYear}</button>
+                {hasWon&&<button onClick={()=>setVictoryReviewOpen(true)}>胜利回顾</button>}
+                <button onClick={()=>setSharing(true)}>分享本局</button>
+                <button disabled={busy} onClick={()=>void handleRestart()}>重新开始</button>
+              </aside>}
               {news && <Dispatches game={game} close={()=>setNews(false)} select={selectSite}/>}
               {site && <SitePanel key={site.id} site={site} game={game} close={()=>selectSite(undefined)}/>}
             </div> : null}
@@ -3258,14 +3300,16 @@ export function SimulatorDashboard() {
             {!(["world", "nation", "technology", "industry", "transport", "policies", "achievements", "diplomacy", "history", "international", "statistics", "settings"] as SectionId[]).includes(activeSection) ? <DetailSection game={game} section={activeSection} busy={busy} /> : null}
           </div>
         </div>
-        <button
+        {!world && <button
           type="button"
           className="advance-year-fab"
           disabled={busy || awaitingBlockingPopup}
           onClick={() => void store.advanceYear()}
         >
           {advanceYearLabel}
-        </button>
+        </button>}
+        {sharing&&<ShareDialog game={game} open onClose={()=>setSharing(false)}/>}
+        {activeSection==="achievements"&&<button className="achievement-share" onClick={()=>setSharing(true)}>分享本局</button>}
         {awaitingAnnualReview ? (
           <AnnualReviewDialog game={game} busy={busy} />
         ) : game.nation.pendingHistoricalEventId ? (
@@ -3288,16 +3332,11 @@ export function SimulatorDashboard() {
           }}
         />
       </main>
-      <SourceNoticeDialog
-        open={sourceNoticeOpen}
-        onConfirm={() => setSourceNoticeOpen(false)}
-      />
       <OpeningSetupDialog
         open={openingSetupOpen}
         busy={busy}
         onConfirm={confirmOpeningSetup}
       />
-      <GameGoalDialog game={game} open={gameGoalOpen} onConfirm={acknowledgeGameGoal} />
     </>
   );
 }

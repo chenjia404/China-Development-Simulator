@@ -12,6 +12,8 @@ import {
   type StrategicPriorityId,
 } from "@/src/simulation";
 import { evaluateVictoryPaths } from "@/src/simulation/victory/victory";
+import { ShareDialog } from "./share-dialog";
+import { formatLarge } from "@/src/ui/format";
 import { useSimulationStore } from "@/src/ui/simulation-store";
 
 interface AnnualReviewDialogProps {
@@ -20,6 +22,7 @@ interface AnnualReviewDialogProps {
 }
 
 export function AnnualReviewDialog({ game, busy }: AnnualReviewDialogProps) {
+  const [sharing,setSharing]=useState(false);
   const planning = game.nation.strategicPlanning;
   const reviewYear = planning.pendingReviewYear;
   const report = useMemo(
@@ -54,6 +57,9 @@ export function AnnualReviewDialog({ game, busy }: AnnualReviewDialogProps) {
       return [...current, priorityId];
     });
   };
+  const now=game.nation.history.annual.find(a=>a.year===reviewYear);
+  const last=game.nation.history.annual.find(a=>a.year===reviewYear-1);
+  const change=(value:number,previous?:number)=>previous===undefined?formatLarge(value):(value>previous?"+":"")+formatLarge(value-previous);
   const canConfirm = !busy && (!requiresNewPlan || planPriorityIds.length > 0);
 
   return (
@@ -66,10 +72,24 @@ export function AnnualReviewDialog({ game, busy }: AnnualReviewDialogProps) {
       >
         <header className="annual-review-header">
           <span className="eyebrow">年度复盘 · {reviewYear}</span>
-          <h2 id="annual-review-title">国家发展年度报告</h2>
-          <p>先复盘结果与原因，再确定下一年度重点。五年规划到期时才能重选长期方向。</p>
+          <h2 id="annual-review-title">{reviewYear} 年 · 建设纪实</h2>
+          <p>{last?"与上年末相比":"本年末记录"} · {report.majorEvents.slice(0,3).join("、")||"年度建设进展"}</p>
         </header>
 
+        {now&&<div className="year-digest">
+          <div>铁路里程<strong>{change(now.railNetworkKm,last?.railNetworkKm)} 公里</strong></div>
+          <div>城镇住房<strong>{change(now.urbanHousingUnits,last?.urbanHousingUnits)} 套</strong></div>
+          <div>教育指数<strong>{last&&now.educationIndex>last.educationIndex?"+":""}{(now.educationIndex-(last?.educationIndex??0)).toFixed(2)}</strong></div>
+        </div>}
+        <p>{report.highlights[0]}</p>
+        <p className="annual-review-note">{report.risks[0]}</p>
+        {scenarioStatus.rating&&<p>剧本评级 · {scenarioRatingNames[scenarioStatus.rating]}</p>}
+        <div className="year-actions">
+          {!requiresNewPlan && planning.annualFocusId && <button disabled={busy} onClick={()=>void resolveAnnualReview(defaultAnnualFocusId)}>延续当前方向 · {strategicPriorityDefinitions.find(p=>p.id===defaultAnnualFocusId)?.name}</button>}
+          <button disabled={busy} onClick={()=>setSharing(true)}>分享本局</button>
+        </div>
+        {sharing&&<ShareDialog game={game} open onClose={()=>setSharing(false)}/>}
+        <details><summary>完整年度报告与目标进度</summary>
         <div className="annual-review-summary">
           {report.highlights.map((item) => <div key={item}>{item}</div>)}
         </div>
@@ -147,6 +167,8 @@ export function AnnualReviewDialog({ game, busy }: AnnualReviewDialogProps) {
           </section>
         ) : null}
 
+        </details>
+        <details open={requiresNewPlan||!planning.annualFocusId}><summary>{requiresNewPlan?"确定下一轮五年规划与年度重点":"调整下一年度重点"}</summary>
         <section className="annual-focus-section">
           <div>
             <h3>下一年度重点</h3>
@@ -210,6 +232,7 @@ export function AnnualReviewDialog({ game, busy }: AnnualReviewDialogProps) {
             确认年度重点并继续
           </button>
         </footer>
+        </details>
       </section>
     </div>
   );
