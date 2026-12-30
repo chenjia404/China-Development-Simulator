@@ -8,9 +8,9 @@ export const sites = [
   { id: "lab", label: "研究院", x: 5, z: -1, section: "technology" },
   { id: "port", label: "港口", x: 10, z: 5, section: "diplomacy" },
 ] as const;
-export type Site = typeof sites[number];
+export type Site = (typeof sites)[number];
 export type SiteId = Site["id"];
-export function nearestSite(x: number,z: number) {
+export function nearestSite(x: number, z: number) {
   let distance = 4.6;
   let selected: Site | undefined;
   for (const site of sites) {

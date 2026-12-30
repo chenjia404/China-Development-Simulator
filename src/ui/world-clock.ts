@@ -10,7 +10,11 @@ export function pendingDecision({ nation }: GameState) {
 }
 
 export function clockDelay(game: GameState | null, speed: 1 | 5 | 10) {
-  if (!game || pendingDecision(game) ||
-    isPastPlayableHorizon(game.nation.date, getGamePlayableEndYear(game))) return null;
+  if (
+    !game ||
+    pendingDecision(game) ||
+    isPastPlayableHorizon(game.nation.date, getGamePlayableEndYear(game))
+  )
+    return null;
   return 3000 / speed;
 }

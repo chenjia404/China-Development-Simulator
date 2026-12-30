@@ -460,3 +460,18 @@ test("设置页展示模型完整性、不确定性与自动校准说明", async
   assert.match(source, /多种子不确定性区间/);
   assert.match(source, /自动校准只给出候选/);
 });
+
+test("建设沙盘提供快捷开局、地标操作和降级视图，立体渲染器按需加载", async () => {
+  const assets = new URL("../dist/client/assets/", import.meta.url);
+  const files = await readdir(assets);
+  const dashboard = files.find((file) => file.startsWith("simulator-dashboard-") && file.endsWith(".js"));
+  assert.ok(dashboard, "应生成模拟器客户端代码块");
+  const source = await readFile(new URL(dashboard, assets), "utf8");
+  for (const text of ["开始建设", "自定义开局", "返回沙盘", "建设消息", "二维简图", "确认实施", "延续当前方向"]) {
+    assert.ok(source.includes(text), "界面缺少" + text);
+  }
+  assert.ok(!source.includes("WebGLRenderer:"), "三维渲染器不能内联到管理界面");
+  const renderer = files.find((file) => file.startsWith("renderer-") && file.endsWith(".js"));
+  assert.ok(renderer, "应生成单独的沙盘渲染代码块");
+  assert.ok(source.includes(renderer), "主界面应能按需加载沙盘");
+});
